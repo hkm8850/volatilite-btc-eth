@@ -1,0 +1,194 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=21mm,top=22mm,bottom=22mm,headheight=16pt,headsep=6mm,footskip=11mm]{geometry}
+\usepackage{graphicx,xcolor,booktabs,amsmath}
+% Les illustrations sont toutes au format PNG.
+\makeatletter
+\expandafter\def\csname ver@epstopdf-base.sty\endcsname{2020/01/01}
+\makeatother
+\newcommand{\href}[2]{\leavevmode\pdfstartlink attr{/Border [0 0 0]} user{/Subtype /Link /A << /S /URI /URI (#1) >>}{\color{teal}#2}\pdfendlink}
+\definecolor{navy}{HTML}{15334B}
+\definecolor{teal}{HTML}{006F68}
+\definecolor{pale}{HTML}{EAF5F3}
+\definecolor{slate}{HTML}{455D70}
+\pdfinfo{/Title (Volatilite du bitcoin et de l'ether a 24 heures)}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.2}
+\pagestyle{myheadings}
+\makeatletter
+\def\@oddhead{\sffamily\small\color{slate}PROJET DE MACHINE LEARNING\hfil\textbf{BTC / ETH}\quad 2018--2026}
+\def\@oddfoot{\sffamily\small\color{slate}Données et modèles de référence\hfil\textbf{\thepage}}
+\makeatother
+\newcommand{\titre}[2]{\par{\sffamily\bfseries\color{teal}\small #1\par}\vspace{2pt}{\sffamily\bfseries\color{navy}\LARGE #2\par}\vspace{2pt}{\color{teal}\hrule height 1pt}\vspace{6pt}}
+\newcommand{\sous}[1]{\par\addvspace{8pt}{\sffamily\large\bfseries\color{navy}#1\par}\nopagebreak}
+\newcommand{\note}[1]{\par\addvspace{6pt}\begingroup\setlength{\fboxsep}{9pt}\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\color{navy}#1}}\endgroup\par}
+\newcommand{\fig}[3]{\par\begingroup\centering\includegraphics[width=#1\linewidth]{#2}\par\endgroup{\small\color{slate}#3\par}}
+\newenvironment{tableau}[1]{\par\begingroup\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#1@{}}\toprule}{\bottomrule\end{tabular*}\par\endgroup}
+\begin{document}
+\titre{01 \quad QUESTION DE RECHERCHE}{Prévoir la volatilité du bitcoin et de l'ether\\ sur les prochaines 24 heures}
+Chaque jour à minuit, nous cherchons à prévoir l'intensité des fluctuations de deux cryptomonnaies pendant la journée qui commence. Nous étudions le bitcoin (BTC) et l'ether (ETH), la monnaie du réseau Ethereum. Nous utilisons partout le temps universel coordonné (UTC), sans changement d'heure saisonnier.
+
+\sous{Pourquoi distinguer le prix et la volatilité ?}
+Un actif peut passer de 100 à 110 puis revenir à 100. Un autre peut rester à 100 toute la journée. Les deux terminent à leur prix de départ. Le premier a pourtant connu des mouvements beaucoup plus forts. La volatilité permet de mesurer cette différence.
+
+\fig{0.95}{analyse_exploratoire/01_prix_base100.png}{\textbf{Figure 1.} Prix de clôture quotidiens sur la période d'entraînement. Les deux courbes partent de 100 à la première clôture commune. Un indice de 200 signifie que le prix a doublé. La hauteur de la courbe indique la variation cumulée du prix, sans mesurer la volatilité de la journée.}
+
+\sous{Quelle information du passé est utile ?}
+Notre contribution consiste à préparer les données communes du groupe, puis à comparer deux prévisions. La première reprend la volatilité de la veille. La deuxième, appelée HAR, tient aussi compte de la semaine et du mois écoulés. Elles servent de points de comparaison aux futurs modèles d'apprentissage automatique.
+
+\note{\textbf{Résultat principal.} Sur les 731 journées de validation de 2024 et 2025, HAR réduit l'erreur absolue moyenne de \textbf{15,65\,\% pour BTC} et de \textbf{14,04\,\% pour ETH} par rapport à la prévision naïve. Les performances sur le test indépendant de 2026 restent à établir.}
+
+\newpage
+\titre{02 \quad COLLECTE ET NETTOYAGE}{Des transactions aux observations de cinq minutes}
+Nous avons téléchargé les archives du marché au comptant de \href{https://data.binance.vision/}{Binance} du 1\textsuperscript{er} janvier 2018 au 15 décembre 2026 inclus. Les paires BTC/USDT et ETH/USDT donnent le prix d'une unité de chaque actif en USDT, une cryptomonnaie conçue pour suivre le dollar américain.
+
+\sous{Que contient une ligne ?}
+Une \textbf{bougie} résume les échanges pendant cinq minutes. Elle contient les prix d'ouverture, maximum, minimum et de clôture, la quantité échangée, le montant en USDT et le nombre de transactions. Voici les premières bougies du bitcoin, avec les prix en USDT.
+\begin{tableau}{lrrrr}
+1\textsuperscript{er} janvier 2018 & Ouverture & Maximum & Minimum & Clôture\\\midrule
+00 h 00 & 13\,715,65 & 13\,715,65 & 13\,576,28 & 13\,600,00\\
+00 h 05 & 13\,600,00 & 13\,600,00 & 13\,501,01 & 13\,554,58\\
+\end{tableau}
+La ligne de 00 h 00 couvre les échanges jusqu'à 00 h 05 exclu. Sa clôture est donc disponible à 00 h 05. Cette distinction détermine quelles données le modèle peut utiliser.
+
+\sous{Deux contrôles complémentaires}
+Pour chaque actif, nous avons récupéré 107 archives mensuelles et 15 archives journalières. Les empreintes SHA-256 des 244 fichiers correspondent à celles publiées par Binance. Cette vérification porte sur les fichiers. Nous avons ensuite examiné leur contenu.
+
+Nous avons converti les dates selon le \href{https://github.com/binance/binance-public-data}{format des archives Binance}, en millisecondes avant 2025 puis en microsecondes. Nous avons vérifié que les prix sont positifs, que l'ouverture et la clôture se trouvent entre le minimum et le maximum, et que les volumes et nombres de transactions sont cohérents. Ces contrôles n'ont révélé aucune valeur invalide.
+
+\begin{tableau}{lrr}
+Contrôle du calendrier & BTC & ETH\\\midrule
+Créneaux attendus ($3\,271 \times 288$) & 942\,048 & 942\,048\\
+Lignes lues & 940\,442 & 940\,442\\
+Horodatages en double & 0 & 0\\
+Bougies hors grille écartées & 241 & 241\\
+Bougies conservées & 940\,201 & 940\,201\\
+Créneaux laissés vides & 1\,847 & 1\,847\\
+\end{tableau}
+Les 9 et 10 février 2018, certaines bougies commencent à des heures décalées, par exemple à 09 h 58 min 14,789 s pour BTC. Les arrondir à 10 h modifierait l'intervalle associé au prix. Nous les avons donc conservées à part. Les deux actifs présentent les mêmes créneaux manquants.
+
+\newpage
+\titre{03 \quad CONSTRUCTION DE LA CIBLE}{Comment résumer une journée en un nombre ?}
+\sous{1. Mesurer les variations relatives}
+Une hausse de 100 USDT n'a pas la même importance pour un actif qui vaut 1\,000 USDT et pour un autre qui en vaut 10\,000. Nous comparons les prix à l'aide du \textbf{rendement logarithmique}. Pour le jour $D$, on note $P_{D,i}$ le prix de clôture de la bougie $i$ et $\ln$ le logarithme naturel.
+\[
+r_{D,i}=\ln\left(\frac{P_{D,i}}{P_{D,i-1}}\right).
+\]
+Nous calculons les rendements avant de regrouper les lignes par jour. Pour la première bougie, $P_{D,0}$ est la dernière clôture de la veille.
+
+\note{\textbf{Exemple réel.} La dernière bougie du 1\textsuperscript{er} janvier 2018 clôture à 13\,380 USDT pour BTC. La première du 2 janvier clôture à 13\,500 USDT. Le rendement vaut $\ln(13\,500/13\,380) \simeq 0{,}008929$, soit environ $0{,}893\,\%$.}
+
+\sous{2. Additionner les fluctuations sans les annuler}
+Une journée contient $24\times 60/5=288$ intervalles. Nous élevons les rendements au carré pour que les hausses et les baisses contribuent toutes deux à la mesure. La somme donne la variance réalisée $RV_D$. Sa racine carrée donne la volatilité réalisée $\sigma_D$.
+\[
+RV_D=\sum_{i=1}^{288} r_{D,i}^{\,2}
+\qquad\qquad
+\boxed{\sigma_D=\sqrt{RV_D}}
+\]
+Le 2 janvier 2018, on obtient \textbf{8,46\,\% pour BTC et 10,62\,\% pour ETH}. Ces chiffres décrivent l'ampleur des mouvements pendant la journée. On stocke les résultats en décimal, sans annualisation. La cible du jour $D$ est connue à minuit au début de $D+1$.
+
+\sous{3. Exiger une journée complète}
+Si la bougie de 10 h 05 manque, celle de 10 h 10 ne peut plus être comparée à sa voisine immédiate. Comparer directement 10 h 10 à 10 h 00 produirait un rendement de dix minutes. Recopier le prix de 10 h 00 créerait une variation nulle artificielle. Nous conservons les trous et exigeons 288 rendements valides par jour et par actif.
+
+Sur 3\,271 jours, 31 contiennent des trous. Le premier jour ne fournit que 287 rendements car la dernière clôture de 2017 manque. Il reste \textbf{3\,239 jours avec une cible complète pour les deux actifs}. Les observations à cinq minutes sont conservées pour les modèles qui étudieront l'ordre des mouvements dans la journée.
+
+\newpage
+\titre{04 \quad ANALYSE EXPLORATOIRE}{Les deux marchés évoluent-ils ensemble ?}
+Pour éviter que les résultats futurs orientent nos choix, nous limitons l'exploration aux années 2018 à 2023. Sur 629\,131 intervalles de cinq minutes communs, la taille médiane des mouvements, mesurée par la valeur absolue du rendement, vaut 0,0816\,\% pour BTC et 0,1042\,\% pour ETH. La moitié des mouvements de chaque actif reste sous sa médiane.
+
+\fig{0.79}{analyse_exploratoire/02_correlations.png}{\textbf{Figure 2.} Corrélation des rendements simultanés à cinq minutes. Elle reste positive chaque année et varie de 0,77 en 2019 à 0,88 en 2022.}
+
+La corrélation de Pearson mesure la force du lien linéaire entre deux séries, de $-1$ à $+1$. Elle atteint \textbf{0,833} sur l'ensemble de la période. Cela justifie de tester des modèles combinant BTC et ETH. Pour savoir si l'un aide à prévoir l'autre, il faudra comparer les performances sur des jours ultérieurs.
+
+\fig{0.77}{analyse_exploratoire/03_profil_horaire.png}{\textbf{Figure 3.} Médianes des montants et des mouvements sur cinq minutes, par tranche horaire UTC. Les 2\,159 jours complets sont les mêmes pour toutes les heures.}
+
+Entre 16 h et 17 h UTC, le mouvement médian atteint son maximum pour les deux actifs. Le montant médian échangé culmine dès 14 h pour BTC et à 16 h pour ETH. Ces différences entre heures sont perdues quand on résume la journée par une seule valeur.
+
+\newpage
+\titre{05 \quad MODÉLISATION}{Deux façons de prévoir la journée qui commence}
+À 00 h UTC le jour $D$, la bougie qui vient de se terminer est celle de 23 h 55 la veille. On connaît donc $\sigma_{D-1}$. La valeur $\sigma_D$ constitue la réponse que nous voulons prévoir. La séparer des entrées évite de donner au modèle une information qu'il ne pourrait pas connaître au moment de la prévision.
+
+\sous{Modèle naïf : reprendre la veille}
+Ce modèle suppose que l'intensité des fluctuations se maintient d'un jour à l'autre. Il n'a aucun coefficient à apprendre. Sa prévision est $\widehat{\sigma}_D=\sigma_{D-1}$. Il permet de mesurer ce que l'historique supplémentaire apporte réellement.
+
+\sous{Modèle HAR : combiner trois durées}
+Le modèle autorégressif hétérogène (HAR) s'appuie sur les valeurs passées de la volatilité. Nous avons choisi des fenêtres de 1, 7 et 30 jours calendaires car les marchés étudiés sont ouverts le week-end. Pour chaque horizon $h$, $x_{h,D}$ désigne la moyenne des $h$ derniers jours terminés.
+\[
+x_{h,D}=\frac{1}{h}\sum_{k=1}^{h}\sigma_{D-k}
+\qquad
+\widehat{\sigma}_D=b_0+b_1x_{1,D}+b_7x_{7,D}+b_{30}x_{30,D}.
+\]
+Nous ajustons une régression linéaire séparée pour chaque actif. Les \textbf{moindres carrés} choisissent les coefficients $b$ qui minimisent la somme des carrés des erreurs passées. La constante $b_0$ fournit un niveau de départ. Les trois autres termes sont les contributions de la veille, de la semaine et du mois. Les fenêtres se recouvrent.
+
+\sous{Exemple détaillé : BTC le 1\textsuperscript{er} janvier 2024}
+La moyenne à sept jours couvre le 25 au 31 décembre 2023. Celle à trente jours couvre le 2 au 31 décembre. Pour faciliter la lecture, les contributions sont exprimées en points de pourcentage de volatilité.
+
+\begin{tableau}{lrrr}
+Terme & Valeur connue & Coefficient & Contribution\\\midrule
+Constante & 1 & $b_0$ en points & 0,3614\\
+Veille & 1,6363\,\% & 0,4449 & 0,7279\\
+Semaine & 1,9087\,\% & 0,2423 & 0,4624\\
+Mois & 2,1392\,\% & 0,1789 & 0,3826\\\midrule
+\textbf{Prévision HAR} & & & \textbf{1,9344\,\%}\\
+\end{tableau}
+{\small\color{slate}Les calculs utilisent les valeurs non arrondies. La dernière décimale du total peut donc différer de la somme des contributions affichées.}
+
+\note{La volatilité observée atteint \textbf{1,7699\,\%}. Le modèle naïf prévoyait 1,6363\,\% et HAR 1,9344\,\%. Le modèle naïf est plus proche ce jour-là. Pour juger la régularité des prévisions, nous répétons la comparaison sur deux ans.}
+
+\newpage
+\titre{06 \quad PROTOCOLE ET SCORES}{Comparer les modèles sur les mêmes journées}
+\begin{tableau}{llr}
+Période & Usage & Cibles complètes\\\midrule
+2018--2023 & Apprentissage initial & 2\,159\\
+2024--2025 & Validation chronologique & 731\\
+1\textsuperscript{er} janvier au 15 décembre 2026 & Test final réservé & 349\\\midrule
+Ensemble & & \textbf{3\,239}\\
+\end{tableau}
+Une cible complète ne suffit pas pour entraîner HAR. Les trente jours précédents doivent eux aussi être complets. Un seul trou peut donc rendre inutilisables les trente fenêtres qui le suivent. Nous calculons les moyennes sur le calendrier entier avant d'exclure les fenêtres incomplètes. Il reste \textbf{1\,512 dates pour l'ajustement initial}. Cette règle réduit la représentation des périodes où les données sont lacunaires.
+
+\sous{Comment simuler une utilisation quotidienne ?}
+Le 1\textsuperscript{er} janvier 2024, HAR apprend uniquement sur les données admissibles jusqu'au 31 décembre 2023. Le 2 janvier, nous ajoutons la journée du 1\textsuperscript{er} janvier, désormais observée. Nous réestimons ainsi les coefficients chaque jour en conservant tout le passé utilisable. On parle de \textbf{fenêtre d'apprentissage croissante}. La durée de trente jours concerne une entrée du modèle, et non la taille de l'échantillon d'apprentissage.
+
+\sous{Comment mesurer l'erreur ?}
+Pour chaque jour $D$, l'erreur est $e_D=\widehat{\sigma}_D-\sigma_D$. Les deux modèles sont évalués sur les mêmes $n=731$ journées. Les valeurs sont calculées en décimal, puis la MAE et la RMSE sont converties en points de pourcentage.
+\[
+\mathrm{MAE}=\frac{100}{n}\sum_D |e_D|
+\qquad\qquad
+\mathrm{RMSE}=100\sqrt{\frac{1}{n}\sum_D e_D^2}
+\]
+La \textbf{MAE} est la taille moyenne de l'erreur, quel que soit son signe. Prévoir 3\,\% au lieu de 2\,\% donne une erreur absolue de 1 point. La \textbf{RMSE} donne plus de poids aux grandes erreurs en les élevant au carré avant de calculer la moyenne.
+
+Le score \textbf{QLIKE} compare les variances, donc les volatilités au carré. On divise la variance observée par la variance prévue, puis on calcule la perte moyenne.
+\[
+z_D=\frac{\sigma_D^2}{\widehat{\sigma}_D^2},
+\qquad
+\mathrm{QLIKE}=\frac{1}{n}\sum_D \bigl(z_D-\ln z_D-1\bigr).
+\]
+Lorsque les deux variances coïncident, $z_D=1$ et la perte vaut zéro. Une forte sous-estimation de la variance peut coûter cher. Pour les trois indicateurs, \textbf{le score le plus faible est le meilleur}.
+
+\newpage
+\titre{07 \quad RÉSULTATS DE VALIDATION}{HAR réduit l'erreur moyenne, mais manque des pics}
+\begin{tableau}{llrrr}
+Actif & Modèle & MAE (points) & RMSE (points) & QLIKE\\\midrule
+BTC & Naïf & 0,76990 & 1,15520 & 0,45682\\
+BTC & HAR & \textbf{0,64942} & \textbf{0,97598} & \textbf{0,29568}\\
+\addlinespace
+ETH & Naïf & 0,99528 & 1,50036 & 0,38280\\
+ETH & HAR & \textbf{0,85550} & \textbf{1,28753} & \textbf{0,26347}\\
+\end{tableau}
+HAR obtient les meilleurs scores des deux modèles pour chaque actif. Sur BTC, la MAE diminue de $0{,}76990-0{,}64942=0{,}12048$ point. En divisant cette différence par l'erreur du modèle naïf, on obtient une baisse relative de \textbf{15,65\,\%}. Sur ETH, le gain atteint 0,13978 point, soit \textbf{14,04\,\%}.
+
+\fig{0.92}{modeles_reference/validation_T1_2024.png}{\textbf{Figure 4.} Les courbes montrent les trois premiers mois de 2024 pour distinguer les pics. Les scores du tableau couvrent toute la validation 2024--2025.}
+
+Le modèle naïf reproduit chaque pic avec un jour de retard. HAR lisse davantage les variations. Le 3 janvier 2024, BTC atteint 7,02\,\% de volatilité. HAR avait prévu 2,70\,\% et le modèle naïf 3,24\,\%. Les deux sous-estiment le mouvement. Une meilleure moyenne ne garantit donc pas une meilleure anticipation des jours les plus agités.
+
+\sous{Portée des résultats}
+Ces résultats établissent deux références pour le groupe. Il reste à comparer XGBoost, LSTM et CNN-LSTM sur les mêmes dates, puis à figer les réglages et le protocole de réestimation avant le test de 2026. Pour étudier les jours calmes et agités, les seuils devront être déterminés sur l'entraînement.
+
+{\small\color{slate}\textbf{Reproduction.} Exécuter les notebooks 01 à 06 dans l'ordre. Le dossier \texttt{modeles\_reference} contient les prévisions journalières, les coefficients HAR et les scores.}
+\end{document}
