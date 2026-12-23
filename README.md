@@ -1,5 +1,7 @@
 # Prévoir la volatilité de BTC et ETH à 24 heures
 
+**Branche donnees-enrichies** — [Guide par membre du groupe et exemples de lecture](GUIDE_DONNEES.md) · [CSV enrichis](donnees_enrichies/) · [Résultats de validation](resultats_enrichis/synthese.csv)
+
 À minuit UTC, prévoir la volatilité réalisée des 24 heures suivantes pour chaque actif. Le [rapport de la personne 1](Rapport_Volatilite.pdf) présente les données, le nettoyage et les références naïve et HAR. Voir aussi la [note de cadrage](rapport_projet_deep_learning_latex.pdf).
 
 ## Démarrage rapide dans VS Code
