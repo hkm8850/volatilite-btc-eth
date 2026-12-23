@@ -1,49 +1,58 @@
 {
-  "fenetre_jours": 14,
-  "selection": "QLIKE moyenne BTC et ETH sur 2024",
+  "graines": [
+    42,
+    17,
+    91
+  ],
+  "mois": 12,
   "modeles": {
     "LSTM": {
-      "candidat": {
-        "nom": "LSTM_mixte",
-        "famille": "LSTM",
-        "architecture": "LSTM",
-        "perte": "mixte",
-        "unites": 24,
-        "taux": 0.0015,
-        "dropout": 0.15,
-        "volumes": false
+      "config": {
+        "modele": "LSTM",
+        "jours": 14,
+        "variables": "marche",
+        "calendrier": true,
+        "unites": 16,
+        "dropout": 0.3,
+        "taux": 0.003,
+        "poids_qlike": 0.5,
+        "mono": false
       },
-      "epoques": 19,
-      "cadence_validation": "semestrielle",
-      "graines": [
-        42
+      "epoques": [
+        14
       ]
     },
     "CNN_LSTM": {
-      "candidat": {
-        "nom": "CNN_multi_mixte",
-        "famille": "CNN_LSTM",
-        "architecture": "CNN-LSTM-multiechelle",
-        "perte": "mixte",
-        "unites": 24,
-        "taux": 0.0015,
+      "config": {
+        "modele": "CNN_LSTM",
+        "jours": 14,
+        "variables": "marche",
+        "calendrier": true,
+        "unites": 16,
         "dropout": 0.15,
-        "volumes": false
+        "taux": 0.003,
+        "poids_qlike": 0.25,
+        "mono": false
       },
-      "epoques": 20,
-      "cadence_validation": "trimestrielle",
-      "graines": [
-        42,
-        17,
-        91
+      "epoques": [
+        11
+      ]
+    },
+    "HAR_LSTM": {
+      "config": {
+        "modele": "HAR_LSTM",
+        "jours": 14,
+        "variables": "marche",
+        "calendrier": true,
+        "unites": 16,
+        "dropout": 0.3,
+        "taux": 0.003,
+        "poids_qlike": 0.5,
+        "mono": false
+      },
+      "epoques": [
+        14
       ]
     }
-  },
-  "versions": {
-    "python": "3.14.1",
-    "pytorch": "2.16.0+cpu",
-    "numpy": "2.4.2",
-    "pandas": "3.0.0"
-  },
-  "appareil": "cpu"
+  }
 }
